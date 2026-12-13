@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusDeck — Dashboard</title>
+  <style>
+    body { margin: 0; font-family: Arial; background: #f1f5f9; }
+    header, footer { background: #2563eb; color: #fff; text-align: center; padding: 12px; }
+    footer { background: #1e293b; margin-top: 20px; }
+    main { max-width: 900px; margin: auto; padding: 12px; }
+    .grid, .tasks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 650px) { .grid, .tasks { grid-template-columns: 1fr; } }
+    .card { background: #fff; padding: 12px; border: 1px solid #ccc; border-radius: 8px; margin-bottom: 12px; }
+    .done { background: #dcfce7; text-decoration: line-through; }
+    input, select, button { padding: 8px; margin: 4px 0; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 5px; cursor: pointer; }
+    .acct-wrap { position: relative; display: inline-block; }
+    .menu { display: none; position: absolute; right: 0; top: 100%; background: #fff; color: #000; border: 1px solid #ccc; border-radius: 6px; min-width: 150px; z-index: 10; }
+    .menu button { display: block; width: 100%; text-align: left; background: none; color: #000; border-radius: 0; }
+    .menu button:hover { background: #f1f5f9; }
+    .red { background: #ef4444; }
+  </style>
+</head>
+<body>
+ <header style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <h2 style="margin:0;">FocusDeck — Study Dashboard</h2>
+      <p id="welcome" style="margin:4px 0 0;"></p>
+    </div>
+
+    <div class="acct-wrap">
+      <button onclick="toggleMenu()">Account ▾</button>
+      <div id="acctMenu" class="menu">
+        <button onclick="resetT()">Reset Timer</button>
+        <button onclick="logout()" style="color:#ef4444;">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="card">
+      <p id="quote">Loading quote...</p>
+      <button onclick="getQuote()">New Quote</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>Timer: <b id="timer">25:00</b></h3>
+          <button onclick="startT()">Start</button>
+          <button onclick="stopT()">Pause</button>
+          <button class="red" onclick="resetT()">Reset</button>
+        </div>
+
+        <div class="card">
+          <h3>AI Study Helper</h3>
+          <input id="aiIn" placeholder="Topic (e.g. CSS Grid)">
+          <button onclick="askAI()">Get Plan</button>
+          <div id="aiOut"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3 id="formTitle">Add Task</h3>
+          <input id="tTitle" placeholder="Task title">
+          <select id="tSub">
+            <option>Coding</option>
+            <option>Math</option>
+            <option>English</option>
+          </select>
+          <button onclick="saveTask()">Save</button>
+        </div>
+
+        <div class="card">
+          <h3>My Tasks</h3>
+          <select id="filterSub" onchange="render()">
+            <option value="All">All Subjects</option>
+            <option>Coding</option>
+            <option>Math</option>
+            <option>English</option>
+          </select>
+          <div id="taskGrid" class="tasks"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer><p>FocusDeck SPCK © 2026</p></footer>
+
+  <script>
+    const user = localStorage.getItem("fd_cur");
+    if (!user) { window.location.href = "index.html"; }
+
+    const el = function (id) { return document.getElementById(id); };
+    let tasks = JSON.parse(localStorage.getItem("fd_t_" + user) || "null");
+    let editIndex = -1, secs = 1500, tId = null;
+
+    if (!tasks) {
+      tasks = user === "DemoStudent"
+        ? [{ title: "Finish SPCK Website", sub: "Coding", done: false }, { title: "Review Math Formulas", sub: "Math", done: true }]
+        : [];
+      localStorage.setItem("fd_t_" + user, JSON.stringify(tasks));
+    }
+
+    function logout() {
+      localStorage.removeItem("fd_cur");
+      window.location.href = "index.html";
+    }
+
+    function saveTask() {
+      const title = el("tTitle").value.trim(), sub = el("tSub").value;
+      if (!title) return;
+      if (editIndex === -1) tasks.push({ title: title, sub: sub, done: false });
+      else { tasks[editIndex].title = title; tasks[editIndex].sub = sub; editIndex = -1; }
+      el("tTitle").value = ""; el("formTitle").textContent = "Add Task";
+      sync();
+    }
+
+    function editT(i) {
+      editIndex = i;
+      el("tTitle").value = tasks[i].title;
+      el("tSub").value = tasks[i].sub;
+      el("formTitle").textContent = "Edit Task";
+    }
+
+    function toggleT(i) { tasks[i].done = !tasks[i].done; sync(); }
+    function delT(i) { tasks.splice(i, 1); sync(); }
+    function sync() { localStorage.setItem("fd_t_" + user, JSON.stringify(tasks)); render(); }
+
+    function render() {
+      const grid = el("taskGrid"), fil = el("filterSub").value;
+      grid.innerHTML = "";
+      for (let i = 0; i < tasks.length; i++) {
+        if (fil === "All" || tasks[i].sub === fil) {
+          const d = document.createElement("div");
+          d.className = tasks[i].done ? "card done" : "card";
+          d.innerHTML = "<p><b>[" + tasks[i].sub + "] " + tasks[i].title + "</b></p>" +
+            "<button onclick='toggleT(" + i + ")'>Done</button> " +
+            "<button onclick='editT(" + i + ")'>Edit</button> " +
+            "<button class='red' onclick='delT(" + i + ")'>Del</button>";;
+          grid.appendChild(d);
+        }
+      }
+    }
+
+    function getQuote() {
+      fetch("https://dummyjson.com/quotes/random")
+        .then(function (r) { return r.json(); })
+        .then(function (d) { el("quote").textContent = '"' + d.quote + '" — ' + d.author; })
+        .catch(function () { el("quote").textContent = '"Keep studying, step by step!"'; });
+    }
+
+    function askAI() {
+      const topic = el("aiIn").value.trim();
+      if (!topic) return;
+      const steps = ["Read: " + topic, "Practice: " + topic, "Review: " + topic];
+      el("aiOut").innerHTML = "";
+      for (let i = 0; i < steps.length; i++) {
+        const p = document.createElement("p");
+        p.innerHTML = steps[i] + " <button onclick='addAI(\"" + steps[i] + "\")'>+ Add</button>";
+        el("aiOut").appendChild(p);
+      }
+    }
+
+    function addAI(txt) { tasks.push({ title: txt, sub: "Coding", done: false }); sync(); }
+
+    function showT() {
+      const m = Math.floor(secs / 60), s = secs % 60;
+      el("timer").textContent = (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
+    }
+    function startT() { if (!tId) tId = setInterval(function () { if (secs > 0) { secs--; showT(); } else stopT(); }, 1000); }
+    function stopT() { clearInterval(tId); tId = null; }
+    function resetT() { stopT(); secs = 1500; showT(); }
+
+    el("welcome").textContent = "Welcome, " + user;
+    render();
+    getQuote();
+
+    function toggleMenu() {
+      const m = el("acctMenu");
+      m.style.display = m.style.display === "block" ? "none" : "block";
+    }
+  </script>
+</body>
+</html>

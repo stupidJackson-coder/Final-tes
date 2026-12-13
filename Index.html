@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusDeck — Login</title>
+  <style>
+    body { margin: 0; font-family: Arial; background: #f1f5f9; }
+    header, footer { background: #2563eb; color: #fff; text-align: center; padding: 12px; }
+    footer { background: #1e293b; margin-top: 30px; }
+    main { max-width: 360px; margin: 30px auto; padding: 12px; }
+    .card { background: #fff; padding: 16px; border: 1px solid #ccc; border-radius: 8px; }
+    input, button { width: 100%; padding: 8px; margin: 6px 0; box-sizing: border-box; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 5px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header><h2>FocusDeck — Smart Study Planner</h2></header>
+
+  <main>
+    <div class="card">
+      <h3>Login / Register</h3>
+      <p id="msg" style="color:red;"></p>
+      <input id="userIn" placeholder="Username">
+      <input id="passIn" type="password" placeholder="Password">
+      <button onclick="auth('login')">Login</button>
+      <button onclick="auth('reg')">Register</button>
+      <button onclick="demo()" style="background:#10b981;">Demo Student</button>
+    </div>
+  </main>
+
+  <footer><p>FocusDeck SPCK © 2026</p></footer>
+
+  <script>
+    function auth(mode) {
+      const u = document.getElementById("userIn").value.trim();
+      const p = document.getElementById("passIn").value.trim();
+      const db = JSON.parse(localStorage.getItem("fd_users") || "{}");
+      if (!u || !p) { document.getElementById("msg").textContent = "Fill in all fields."; return; }
+      if (mode === "reg") {
+        if (db[u]) { document.getElementById("msg").textContent = "User exists."; return; }
+        db[u] = p;
+        localStorage.setItem("fd_users", JSON.stringify(db));
+      } else if (db[u] !== p) {
+        document.getElementById("msg").textContent = "Wrong login."; return;
+      }
+      localStorage.setItem("fd_cur", u);
+      window.location.href = "dashboard.html";
+    }
+
+    function demo() {
+      localStorage.setItem("fd_cur", "DemoStudent");
+      window.location.href = "dashboard.html";
+    }
+  </script>
+</body>
+</html>
